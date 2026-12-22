@@ -531,24 +531,27 @@ fn tahoe() -> bool {
 fn leo() -> bool {
     liquid::leopard()
 }
+fn sonoma() -> bool {
+    liquid::sonoma()
+}
 /// opt-in (dock_fisica=1): smoothstep magnification with exact-integral spacing and bounces that land on the ground
 fn physics_on() -> bool {
     shell::setting("dock_fisica", "0") == "1"
 }
 fn pad_top() -> f32 {
-    d().tile * if tahoe() { 0.156 } else if leo() { 0.06 } else { 0.099 }
+    d().tile * if tahoe() { 0.156 } else if leo() { 0.06 } else if sonoma() { 0.082 } else { 0.099 }
 }
 fn pad_bottom() -> f32 {
-    d().tile * if tahoe() { 0.148 } else if leo() { 0.36 } else { 0.196 }
+    d().tile * if tahoe() { 0.148 } else if leo() { 0.36 } else if sonoma() { 0.165 } else { 0.196 }
 }
 fn pad_x() -> f32 {
-    d().tile * if tahoe() { 0.125 } else if leo() { 0.55 } else { 0.041 }
+    d().tile * if tahoe() { 0.125 } else if leo() { 0.55 } else if sonoma() { 0.055 } else { 0.041 }
 }
 fn margin() -> f32 {
     if d().margem_pt >= 0.0 {
         d().margem_pt
     } else {
-        d().tile * if leo() { 0.0 } else { 0.10 }
+        d().tile * if leo() { 0.0 } else if sonoma() { 0.08 } else { 0.10 }
     }
 }
 fn sep_w() -> f32 {
@@ -561,7 +564,7 @@ fn dock_radius() -> f32 {
     if d().raio_pct >= 0.0 {
         (d().tile + pad_top() + pad_bottom()) * 0.5 * d().raio_pct
     } else {
-        d().tile * if tahoe() { 0.40 } else { 0.28 }
+        d().tile * if tahoe() { 0.40 } else if sonoma() { 0.24 } else { 0.28 }
     }
 }
 fn art_pack() -> f32 {

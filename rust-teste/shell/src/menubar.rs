@@ -56,6 +56,7 @@ use crate::tray::{self, TrayIcon};
 use crate::{backdrop, liquid, log, shell, ui};
 
 const BAR_PT_SEQUOIA: f32 = 26.0;
+const BAR_PT_SONOMA: f32 = 24.0;
 /// issue #68: Ajustes > Central de Controle > "Altura da barra de menus" (barra_altura = menor | padrao | maior): -3 ou
 /// +6 pt sobre a do tema. Lida no máximo uma vez por segundo (a altura é usada a cada desenho).
 fn bar_extra() -> f32 {
@@ -75,12 +76,14 @@ fn bar_extra() -> f32 {
     }
     v.0
 }
-/// altura da barra: Tahoe 30 pt (medido no macOS 26), Leopard 22 pt, Sequoia 26 (mais a escolha do issue #68)
+/// altura da barra: Tahoe/Golden Gate 30 pt, Sequoia 26 pt, Sonoma 24 pt, Leopard 22 pt (mais a escolha do issue #68)
 pub fn bar_pt() -> f32 {
     (if liquid::on() {
         30.0
     } else if liquid::leopard() {
         22.0
+    } else if liquid::sonoma() {
+        BAR_PT_SONOMA
     } else {
         BAR_PT_SEQUOIA
     }) + bar_extra()

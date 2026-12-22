@@ -66,7 +66,7 @@ pub fn rodar(out: &str, args: &[String]) -> Result<()> {
         comum::idioma::set(comum::idioma::from_code(l));
     }
     let st = backdrop::current();
-    semaforo::forcar(semaforo::Estado { grafite: shell::setting("destaque", "azul").starts_with("grafite"), aqua: st.golden, liquid: st.liquid, leopard: st.leopard });
+    semaforo::forcar(semaforo::Estado { grafite: shell::setting("destaque", "azul").starts_with("grafite"), aqua: st.golden, liquid: st.liquid, leopard: st.leopard, sonoma: st.sonoma });
     if !ui::init() {
         return Err(E_FAIL.into());
     }

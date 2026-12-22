@@ -1836,7 +1836,7 @@ fn main() {
             "tahoe" => (true, false),
             _ => (false, false),
         };
-        semaforo::forcar(semaforo::Estado { grafite: false, aqua: liquid && golden, liquid, leopard: false });
+        semaforo::forcar(semaforo::Estado { grafite: false, aqua: liquid && golden, liquid, leopard: false, sonoma: false });
     }
     *A.get() = Some(App { sb: 220.0, ..Default::default() });
     let disp = if has_font("SF Pro Display") { "SF Pro Display".to_string() } else { family() };

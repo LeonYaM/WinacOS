@@ -2917,7 +2917,7 @@ fn main() {
             m.insert("leopard".into(), leo.into());
         }
         let t = ler_tema(&m);
-        semaforo::forcar(semaforo::Estado { grafite: t.accent.starts_with("grafite"), aqua: t.golden, liquid: t.liquid, leopard: t.leopard });
+        semaforo::forcar(semaforo::Estado { grafite: t.accent.starts_with("grafite"), aqua: t.golden, liquid: t.liquid, leopard: t.leopard, sonoma: false });
         *TEMA.get() = Some(t);
     }
     if let Some(p) = val("--info-foto=") {

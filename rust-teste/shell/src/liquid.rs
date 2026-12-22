@@ -19,6 +19,10 @@ pub fn golden() -> bool {
 pub fn leopard() -> bool {
     backdrop::current().leopard
 }
+/// Tema = macOS Sonoma (sonoma=1, sem liquid_glass e sem leopard)
+pub fn sonoma() -> bool {
+    backdrop::current().sonoma
+}
 /// contorno especular (o vidro "clear": fio branco em volta toda, sem borda escura)
 pub unsafe fn rim(dc: &ID2D1RenderTarget, r: RectF, rad: f32, dark: bool, strength: f32, spec: f32, lx: f32, ly: f32) {
     crate::vidro::borda(dc, r, rad, 1.0, dark, strength, true, spec, lx, ly);

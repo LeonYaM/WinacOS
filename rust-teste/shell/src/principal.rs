@@ -2027,8 +2027,12 @@ fn theme_now() -> i32 {
         3
     } else if liquid::golden() {
         2
+    } else if liquid::on() {
+        1
+    } else if liquid::sonoma() {
+        4
     } else {
-        liquid::on() as i32
+        0
     }
 }
 struct Ultimos {

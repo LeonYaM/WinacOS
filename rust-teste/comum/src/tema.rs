@@ -7,6 +7,7 @@
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tema {
+    Sonoma,
     Sequoia,
     Tahoe,
     GoldenGate,
@@ -22,6 +23,8 @@ pub fn atual() -> Tema {
         Tema::GoldenGate
     } else if e.liquid {
         Tema::Tahoe
+    } else if e.sonoma {
+        Tema::Sonoma
     } else {
         Tema::Sequoia
     }
@@ -29,6 +32,9 @@ pub fn atual() -> Tema {
 /// Tahoe ou Golden Gate: os controles de vidro (Liquid Glass)
 pub fn vidro() -> bool {
     matches!(atual(), Tema::Tahoe | Tema::GoldenGate)
+}
+pub fn sonoma() -> bool {
+    atual() == Tema::Sonoma
 }
 pub fn sequoia() -> bool {
     atual() == Tema::Sequoia

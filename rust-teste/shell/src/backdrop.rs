@@ -39,6 +39,8 @@ pub struct Style {
     pub golden: bool,
     /// leopard (sem liquid_glass): tema Mac OS X Leopard
     pub leopard: bool,
+    /// sonoma (sem liquid_glass e sem leopard): tema macOS Sonoma
+    pub sonoma: bool,
     /// liquid_estilo: "nitido" ou "tingido"
     pub tinted: bool,
     /// liquid_refracao 0..1: força da lente nas bordas
@@ -54,7 +56,7 @@ pub struct Style {
 }
 impl Default for Style {
     fn default() -> Self {
-        Style { liquid: false, golden: false, leopard: false, tinted: false, refraction: 0.6, reduce: false, tint_k: 0.5, real: false, gpu: false }
+        Style { liquid: false, golden: false, leopard: false, sonoma: false, tinted: false, refraction: 0.6, reduce: false, tint_k: 0.5, real: false, gpu: false }
     }
 }
 /// peça de vidro (px, nas coordenadas da janela); goo: a cápsula `cap` unida aos círculos `circ` (o Spotlight)
@@ -71,7 +73,7 @@ pub struct Piece {
     /// deles apaga o que está atrás; com a transparência no mínimo eles ficavam quase invisíveis). 0 = só o ajuste
     pub piso: f32,
 }
-static STYLE: Global<Style> = Global::new(Style { liquid: false, golden: false, leopard: false, tinted: false, refraction: 0.6, reduce: false, tint_k: 0.5, real: false, gpu: false });
+static STYLE: Global<Style> = Global::new(Style { liquid: false, golden: false, leopard: false, sonoma: false, tinted: false, refraction: 0.6, reduce: false, tint_k: 0.5, real: false, gpu: false });
 /// a opacidade da tinta dos menus de contexto conforme Ajustes > Transparência e Efeitos (backdrop.cpp, mg.alpha)
 fn menu_alpha(a: f32) -> f32 {
     let st = *STYLE.get();
@@ -86,6 +88,8 @@ fn menu_alpha(a: f32) -> f32 {
     }
     if st.liquid {
         a = if st.tinted { a + (1.0 - a) * 0.3 } else { a * 0.72 };
+    } else if st.sonoma {
+        a = (a + 0.08).min(0.96);
     }
     a.clamp(0.0, 1.0)
 }
@@ -548,6 +552,7 @@ pub fn reload() {
     s.tinted = set("liquid_estilo", "nitido") == "tingido";
     s.golden = s.liquid && set("golden_gate", "0") == "1";
     s.leopard = !s.liquid && set("leopard", "0") == "1";
+    s.sonoma = !s.liquid && !s.leopard && set("sonoma", "0") == "1";
     s.refraction = set("liquid_refracao", "0.6").parse::<f32>().unwrap_or(0.6).clamp(0.0, 1.0);
     s.reduce = set("reduzir_transparencia", "0") == "1";
     s.tint_k = set("vidro_tinta", "0.5").parse::<f32>().unwrap_or(0.5).clamp(0.0, 1.0);

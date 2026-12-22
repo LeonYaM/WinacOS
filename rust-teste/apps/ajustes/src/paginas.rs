@@ -1114,27 +1114,167 @@ pub fn acessibilidade() -> Page {
 }
 
 // ================= Aparência
-/// Tema: Golden Gate (liquid_glass=1 + golden_gate=1), Tahoe (liquid_glass=1), Sequoia, Leopard (leopard=1 sem o liquid_glass)
+/// Aplica um dos 5 temas do WinacOS (0=Golden Gate 27, 1=Tahoe 26, 2=Sequoia, 3=Sonoma, 4=Leopard)
+pub fn aplicar_tema(i: i32) {
+    if i == 0 {
+        set_setting("liquid_estilo", "nitido"); // o vidro do Golden Gate 27 é o controle deslizante
+    }
+    set_setting("leopard", if i == 4 { "1" } else { "0" });
+    set_setting("sonoma", if i == 3 { "1" } else { "0" });
+    set_setting("golden_gate", if i == 0 { "1" } else { "0" });
+    set_setting("liquid_glass", if i == 0 || i == 1 { "1" } else { "0" });
+    comum::tema::avisar(); // todos os apps abertos trocam junto
+    rebuild(); // o papel de parede do usuário nunca muda ao trocar de tema
+}
+pub fn tema_atual_idx() -> i32 {
+    if setting("liquid_glass", "0") != "1" {
+        if setting("leopard", "0") == "1" {
+            return 4;
+        }
+        return if setting("sonoma", "0") == "1" { 3 } else { 2 };
+    }
+    if setting("golden_gate", "0") == "1" {
+        0
+    } else {
+        1
+    }
+}
+/// Tema: Golden Gate 27 (liquid_glass=1 + golden_gate=1), Tahoe 26 (liquid_glass=1), Sequoia, Sonoma (sonoma=1), Leopard (leopard=1)
 pub fn tema_row() -> Row {
-    popup("Tema", &["macOS Golden Gate", "macOS Tahoe", "macOS Sequoia", "Mac OS X Leopard"], || {
-        if setting("liquid_glass", "0") != "1" {
-            return if setting("leopard", "0") == "1" { 3 } else { 2 };
+    popup("Tema", &["macOS Golden Gate 27", "macOS Tahoe 26", "macOS Sequoia", "macOS Sonoma", "Mac OS X Leopard"], tema_atual_idx, aplicar_tema)
+}
+
+/// ================= Personalização (galeria visual de temas: Sonoma, Sequoia, Tahoe 26, Golden Gate 27)
+pub fn personalizacao() -> Page {
+    let mut p = Page::default();
+    // 4 cartões visuais em grade 2x2: Sonoma (idx 3), Sequoia (idx 2), Tahoe 26 (idx 1), Golden Gate 27 (idx 0)
+    const CARDS: [(&str, &str, i32, (f32, f32, f32), (f32, f32, f32)); 4] = [
+        ("macOS Sonoma", "macOS 14 · Fosco compacto", 3, (0.12, 0.42, 0.56), (0.86, 0.42, 0.24)),
+        ("macOS Sequoia", "macOS 15 · Vidro translúcido", 2, (0.09, 0.34, 0.28), (0.64, 0.46, 0.22)),
+        ("macOS Tahoe 26", "macOS 26 · Liquid Glass claro", 1, (0.14, 0.48, 0.88), (0.36, 0.78, 0.94)),
+        ("macOS Golden Gate 27", "macOS 27 · Liquid Glass fosco", 0, (0.82, 0.31, 0.24), (0.20, 0.36, 0.72)),
+    ];
+    let galeria = custom(248.0, move |c, rr| unsafe {
+        let cur = tema_atual_idx();
+        let pad = 12.0;
+        let gap_x = 12.0;
+        let gap_y = 14.0;
+        let cw = ((rr.right - rr.left) - pad * 2.0 - gap_x) * 0.5;
+        let ch = 104.0;
+        for (idx, (title, sub, theme_i, g1, g2)) in CARDS.iter().enumerate() {
+            let col_i = (idx % 2) as f32;
+            let row_i = (idx / 2) as f32;
+            let x = rr.left + pad + col_i * (cw + gap_x);
+            let y = rr.top + 12.0 + row_i * (ch + gap_y);
+            let card = rf(x, y, x + cw, y + 68.0);
+            let sel = cur == *theme_i;
+            // Wallpaper gradient preview
+            if let Some(lg) = gradient(c, &[(0.0, col(g1.0, g1.1, g1.2, 1.0)), (1.0, col(g2.0, g2.1, g2.2, 1.0))], pt(card.left, card.top), pt(card.right, card.bottom)) {
+                c.rt.FillRoundedRectangle(&comum::rr(card, 8.0, 8.0), &lg);
+            }
+            // Mini Menu Bar (height reflects each macOS design)
+            let bar_h = match *theme_i { 3 => 7.0, 2 => 8.0, _ => 9.5 };
+            let bar = rf(card.left, card.top, card.right, card.top + bar_h);
+            let bar_col = match *theme_i {
+                1 => col(1.0, 1.0, 1.0, 0.22),
+                0 => col(0.95, 0.95, 0.97, 0.45),
+                3 => col(0.96, 0.96, 0.98, 0.62),
+                _ => col(0.94, 0.94, 0.96, 0.48),
+            };
+            fill_rr(c, bar, 3.0, bar_col);
+            // Mini Window preview with traffic lights
+            let win = rf(card.left + 14.0, card.top + bar_h + 6.0, card.right - 14.0, card.bottom - 16.0);
+            let win_r = match *theme_i { 1 => 9.0, 0 => 8.0, 3 => 5.0, _ => 6.0 };
+            let win_bg = match *theme_i {
+                1 => if c.dark { col(0.14, 0.16, 0.20, 0.56) } else { col(1.0, 1.0, 1.0, 0.42) },
+                0 => if c.dark { col(0.16, 0.17, 0.20, 0.78) } else { col(0.98, 0.98, 0.99, 0.76) },
+                _ => if c.dark { col(0.15, 0.15, 0.17, 0.88) } else { col(0.98, 0.98, 0.99, 0.90) },
+            };
+            fill_rr(c, win, win_r, win_bg);
+            stroke_rr(c, win, win_r, col(1.0, 1.0, 1.0, if *theme_i <= 1 { 0.75 } else { 0.42 }), if *theme_i <= 1 { 1.1 } else { 0.7 });
+            // Traffic lights inside mini window
+            let dots = [col(1.0, 0.37, 0.34, 1.0), col(1.0, 0.74, 0.18, 1.0), col(0.16, 0.78, 0.25, 1.0)];
+            for (di, dc) in dots.iter().enumerate() {
+                let cx = win.left + 8.0 + di as f32 * 6.5;
+                let cy = win.top + 6.5;
+                c.br.SetColor(dc);
+                c.rt.FillEllipse(&comum::ell(pt(cx, cy), 2.1, 2.1), &c.br);
+            }
+            // Mini Dock at bottom
+            let dock_w = cw * 0.52;
+            let dock_h = if *theme_i <= 1 { 9.5 } else if *theme_i == 3 { 7.5 } else { 8.5 };
+            let dock_r = if *theme_i <= 1 { 4.8 } else if *theme_i == 3 { 3.0 } else { 3.6 };
+            let dx = (card.left + card.right - dock_w) * 0.5;
+            let dock = rf(dx, card.bottom - dock_h - 3.0, dx + dock_w, card.bottom - 3.0);
+            fill_rr(c, dock, dock_r, if *theme_i == 1 { col(1.0, 1.0, 1.0, 0.30) } else if *theme_i == 0 { col(0.95, 0.96, 0.98, 0.58) } else { col(0.95, 0.95, 0.97, 0.65) });
+            stroke_rr(c, dock, dock_r, col(1.0, 1.0, 1.0, if *theme_i <= 1 { 0.85 } else { 0.45 }), 0.75);
+            // Selection highlight ring
+            if sel {
+                stroke_rr(c, inflate(card, 2.5), 10.0, c.accent, 2.5);
+            } else {
+                stroke_rr(c, card, 8.0, c.line, 0.8);
+            }
+            // Title & subtitle
+            text(c, title, rf(x, card.bottom + 4.0, x + cw, card.bottom + 20.0), if sel { &c.note_bold_center } else { &c.note_center }, if sel { c.text } else { c.text2 });
+            text(c, sub, rf(x, card.bottom + 18.0, x + cw, card.bottom + 33.0), &c.note_center, c.text3);
         }
-        if setting("golden_gate", "0") == "1" {
-            0
-        } else {
-            1
+    });
+    let galeria = on_click_at(galeria, |pt_, rr| {
+        let pad = 12.0;
+        let gap_x = 12.0;
+        let gap_y = 14.0;
+        let cw = ((rr.right - rr.left) - pad * 2.0 - gap_x) * 0.5;
+        let ch = 104.0;
+        for (idx, (_, _, theme_i, _, _)) in CARDS.iter().enumerate() {
+            let col_i = (idx % 2) as f32;
+            let row_i = (idx / 2) as f32;
+            let x = rr.left + pad + col_i * (cw + gap_x);
+            let y = rr.top + 12.0 + row_i * (ch + gap_y);
+            if pt_.x >= x && pt_.x <= x + cw && pt_.y >= y && pt_.y <= y + ch {
+                aplicar_tema(*theme_i);
+                break;
+            }
         }
+    });
+    p.groups.push(g(vec![galeria, tema_row()], "Design do sistema", "Escolha o estilo visual do WinacOS. A troca aplica-se ao vivo na barra de menus, Dock, Central de Controle, Spotlight, janelas e aplicativos."));
+
+    // Modo claro/escuro + estilo de ícones + Liquid Glass
+    let modo = popup("Modo de aparência", &["Claro", "Escuro", "Automático"], || {
+        if setting("aparencia_auto", "0") == "1" { 2 } else if sys::theme() == 0 { 0 } else { 1 }
     }, |i| {
-        if i == 0 {
-            set_setting("liquid_estilo", "nitido"); // o vidro do Golden Gate é o controle deslizante
+        if i == 2 {
+            set_setting("aparencia_auto", "1");
+        } else {
+            set_setting("aparencia_auto", "0");
+            sys::set_theme(i);
         }
-        set_setting("leopard", if i == 3 { "1" } else { "0" });
-        set_setting("golden_gate", if i == 0 { "1" } else { "0" });
-        set_setting("liquid_glass", if i == 0 || i == 1 { "1" } else { "0" });
-        comum::tema::avisar(); // todos os apps abertos trocam junto
-        rebuild(); // o papel de parede do usuário nunca muda ao trocar de tema (o usuário pediu)
-    })
+        set_setting("tema", "auto");
+        comum::tema::avisar();
+        rebuild();
+    });
+    let icones_estilo = popup("Estilo dos ícones", &["Padrão", "Escuro", "Transparente", "Tingido"], || {
+        let s = setting("estilo_icones", "padrao");
+        ESTILOS.iter().position(|x| *x == s).unwrap_or(0) as i32
+    }, |i| {
+        set_setting("estilo_icones", ESTILOS[i.clamp(0, 3) as usize]);
+        comum::tema::avisar();
+        rebuild();
+    });
+    let mut extras = vec![modo, icones_estilo];
+    if setting("liquid_glass", "0") == "1" {
+        extras.push(glass_estilo_row(true));
+    }
+    p.groups.push(g(extras, "Estilo da interface", ""));
+
+    // Atalhos diretos para personalizar cada área do sistema
+    p.groups.push(g(vec![
+        link("Aparência", || push_page("Aparência", aparencia), 0xE790, C_BLUE),
+        link("Mesa e Dock", || push_page("Mesa e Dock", crate::paginas3::mesa_dock), 0xE7F4, 0x1C1C1E),
+        link("Central de Controle", || push_page("Central de Controle", crate::paginas2::central_controle), 0xE9E9, C_GRAY),
+        link("Transparência e Efeitos", || push_page("Transparência e Efeitos", crate::paginas2::transparencia_efeitos), 0xE790, C_PURPLE),
+        link("Imagem de Fundo", || push_page("Imagem de Fundo", crate::paginas3::fundo), 0xE771, C_TEAL),
+    ], "Personalizar áreas do sistema", ""));
+    p
 }
 /// title = false: embaixo da foto da página nova, que já tem o título
 pub fn glass_estilo_row(title: bool) -> Row {

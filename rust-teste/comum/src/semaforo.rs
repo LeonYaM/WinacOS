@@ -24,6 +24,7 @@ pub struct Estado {
     pub aqua: bool,
     pub liquid: bool,
     pub leopard: bool,
+    pub sonoma: bool,
 }
 
 struct Cache {
@@ -31,7 +32,7 @@ struct Cache {
     ultimo_check: u32,
     escrita: Option<std::time::SystemTime>,
 }
-static C: Global<Cache> = Global::new(Cache { st: Estado { grafite: false, aqua: false, liquid: false, leopard: false }, ultimo_check: 0, escrita: None });
+static C: Global<Cache> = Global::new(Cache { st: Estado { grafite: false, aqua: false, liquid: false, leopard: false, sonoma: false }, ultimo_check: 0, escrita: None });
 
 fn reler(c: &mut Cache) {
     let Some(p) = crate::ajustes::caminho_padrao() else { return };
@@ -46,16 +47,17 @@ fn reler(c: &mut Cache) {
     let liquid = v("liquid_glass").starts_with('1');
     let golden = v("golden_gate").starts_with('1');
     let leo = v("leopard").starts_with('1');
-    c.st = Estado { grafite: v("destaque").starts_with("grafite"), aqua: liquid && golden, liquid, leopard: leo && !liquid };
+    let sonoma = v("sonoma").starts_with('1');
+    c.st = Estado { grafite: v("destaque").starts_with("grafite"), aqua: liquid && golden, liquid, leopard: leo && !liquid, sonoma: sonoma && !liquid && !leo };
 }
 
 static FORCADO: Global<Option<Estado>> = Global::new(None);
 /// SEMAFORO_SEM_ESPERA do C++ (a DLL das janelas, que roda na thread da janela dos outros programas): o tema vem de
 /// fora (uma thread dela relê o arquivo) e ler() nunca espera o disco. Bits: 1 ligado, 2 grafite, 4 aqua, 8 liquid,
-/// 16 leopard.
+/// 16 leopard, 32 sonoma.
 static EXTERNO: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 pub fn definir_externo(e: Estado) {
-    let b = 1 | (e.grafite as u8) << 1 | (e.aqua as u8) << 2 | (e.liquid as u8) << 3 | (e.leopard as u8) << 4;
+    let b = 1 | (e.grafite as u8) << 1 | (e.aqua as u8) << 2 | (e.liquid as u8) << 3 | (e.leopard as u8) << 4 | (e.sonoma as u8) << 5;
     EXTERNO.store(b, std::sync::atomic::Ordering::SeqCst);
 }
 /// lê o ajustes.txt agora (quem chama está fora da interface: a thread da DLL)
@@ -75,7 +77,7 @@ pub fn ler(force: bool) -> Estado {
     }
     let b = EXTERNO.load(std::sync::atomic::Ordering::SeqCst);
     if b & 1 != 0 {
-        return Estado { grafite: b & 2 != 0, aqua: b & 4 != 0, liquid: b & 8 != 0, leopard: b & 16 != 0 };
+        return Estado { grafite: b & 2 != 0, aqua: b & 4 != 0, liquid: b & 8 != 0, leopard: b & 16 != 0, sonoma: b & 32 != 0 };
     }
     let c = C.get();
     let agora = unsafe { GetTickCount() };
@@ -97,6 +99,9 @@ pub fn liquid() -> bool {
 }
 pub fn leopard() -> bool {
     ler(false).leopard
+}
+pub fn sonoma() -> bool {
+    ler(false).sonoma
 }
 
 fn c255(r: i32, g: i32, b: i32, a: f32) -> Cor {
@@ -213,6 +218,9 @@ pub fn pick(normal: [Cor; 3], k: Kind) -> [Cor; 3] {
         return [zero; 3];
     }
     if !grafite() {
+        if sonoma() && k == Kind::Ring {
+            return [col(0.878, 0.267, 0.243, 0.85), col(0.871, 0.631, 0.137, 0.85), col(0.102, 0.671, 0.161, 0.85)];
+        }
         return normal;
     }
     match k {

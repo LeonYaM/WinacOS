@@ -1838,6 +1838,7 @@ pub fn sidebar_items() -> &'static mut Vec<SideItem> {
         it("Geral", 0xE713, C_GRAY, geral, 1, "sobre atualização armazenamento data hora idioma início aplicativos apps instalados desinstalar windows update fuso horário região formato", "geral"),
         it("Acessibilidade", 0xE776, C_BLUE, acessibilidade, 1, "narrador lupa legendas", "acessibilidade"),
         it("Aparência", 1, 0x1C1C1E, aparencia, 1, "tema escuro claro destaque cor", "aparencia"),
+        it("Personalização", 0xE790, C_PURPLE, personalizacao, 1, "personalizacao temas sonoma sequoia tahoe 26 golden gate 27 estilo design", "personalizacao"),
         it("Apple Intelligence e Siri", 0xE720, C_PURPLE, inteligencia, 1, "copilot fala voz assistente", "inteligencia"),
         it("Central de Controle", 0xE9E9, C_GRAY, central_controle, 1, "barra de menus relógio ícones microfone câmera", "central"),
         it("Ilha Dinâmica", 0xE7F4, 0x1C1C1E, ilha_dinamica, 1, "notch ilha dinâmica música timer copiado estante", "ilha"),
@@ -1870,7 +1871,7 @@ pub fn sidebar_items() -> &'static mut Vec<SideItem> {
 pub fn symbol_for(label: &str) -> String {
     const M: &[(&str, &str)] = &[
         ("Wi\u{2011}Fi", "wifi"), ("Rede", "globe"), ("Energia", "bolt.fill"), ("Bateria", "battery.100percent"),
-        ("Geral", "gearshape.fill"), ("Experimental", "sparkles"), ("Acessibilidade", "accessibility"), ("Aparência", "circle.lefthalf.filled"),
+        ("Geral", "gearshape.fill"), ("Experimental", "sparkles"), ("Acessibilidade", "accessibility"), ("Aparência", "circle.lefthalf.filled"), ("Personalização", "sparkles"),
         ("Apple Intelligence e Siri", "apple.intelligence"), ("Siri", "apple.intelligence"), ("Assistente e Fala", "apple.intelligence"), ("Central de Controle", "switch.2"),
         ("Ilha Dinâmica", "menubar.dock.rectangle"), ("Mostrar o uso do microfone e da câmera", "microphone.fill"),
         ("Mesa e Dock", "dock.rectangle"), ("Telas", "sun.max.fill"), ("Protetor de Tela", "photo.on.rectangle.angled"),

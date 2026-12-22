@@ -2004,7 +2004,7 @@ fn draw_sheet(c: &Ctx, pal: &Pal) {
 // ◀ ▶ segmentados, "Mostrar Todos" e a busca em pílula. "Mostrar Todos" é a grade de painéis em faixas por categoria com
 // os ícones do 10.5 (icones\leopard\pref <id>.png); cada painel é um formulário com rótulos alinhados à direita.
 const LEO_CATS: [(&str, &[&str]); 4] = [
-    ("Pessoal", &["aparencia", "fundo", "protetor", "dock", "central", "ilha", "geral", "spotlight"]),
+    ("Pessoal", &["aparencia", "personalizacao", "fundo", "protetor", "dock", "central", "ilha", "geral", "spotlight"]),
     ("Hardware", &["telas", "som", "energia", "teclado", "mouse", "trackpad", "impressoras", "bluetooth"]),
     ("Internet e Rede", &["rede", "wifi", "contas", "nuvem", "jogos"]),
     ("Sistema", &["usuarios", "privacidade", "senha", "bloqueio", "acessibilidade", "inteligencia", "notificacoes", "foco", "tempo", "experimental"]),
