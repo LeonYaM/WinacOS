@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: winacos-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-release:
@@ -31,48 +31,42 @@ jobs:
 
       - name: Compute release tag
         id: meta
-        shell: pwsh
+        shell: powershell
         run: |
           $tag = "build-${{ github.run_number }}"
-          echo "tag=$tag" >> $env:GITHUB_OUTPUT
-          echo "Release tag: $tag"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Write-Host "Release tag: $tag"
 
       - name: Generate Win32 resources and build WinacOSGancho DLLs (x64 & x86)
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $res = Join-Path $PWD 'rust-teste\target\res'
-          & powershell -NoProfile -ExecutionPolicy Bypass -File tools\recursos.ps1 -Out $res
-          $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" |
-            Sort-Object { [version]($_.Directory.Parent.Name) } | Select-Object -Last 1
-          $inc = Join-Path (Split-Path (Split-Path (Split-Path $rc.FullName))) '..\Include'
-          $ver = $rc.Directory.Parent.Name
-          $incs = @("$inc\$ver\um", "$inc\$ver\shared") | Where-Object { Test-Path $_ }
-          Push-Location $res
-          try {
-            foreach ($f in Get-ChildItem *.rc) {
-              $rcArgs = @('/nologo') + ($incs | ForEach-Object { "/i`"$_`"" }) + @("/fo$($f.BaseName).res", $f.Name)
-              & $rc.FullName @rcArgs
-              if ($LASTEXITCODE) { throw "rc.exe failed on $($f.Name)" }
-            }
-          } finally { Pop-Location }
-
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          New-Item -ItemType Directory -Force bin\obj, bin\obj32 | Out-Null
-          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj\gancho.obj /LD src\janelas\gancho.cpp `"$res\WinacOSGancho.res`" /Fe:bin\WinacOSGancho.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj\WinacOSGancho.lib kernel32.lib user32.lib"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x86 >nul && cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj32\gancho.obj /LD src\janelas\gancho.cpp `"$res\WinacOSGancho32.res`" /Fe:bin\WinacOSGancho32.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj32\WinacOSGancho32.lib kernel32.lib user32.lib"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          setlocal enabledelayedexpansion
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          if not exist "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" (
+            echo Visual Studio C++ Build Tools not found.
+            exit /b 1
+          )
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          if not exist bin\obj mkdir bin\obj
+          if not exist bin\obj32 mkdir bin\obj32
+          set "RES=%CD%\rust-teste\target\res"
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\recursos.ps1 -Out "%RES%" || exit /b 1
+          rc /nologo /fo "%RES%\WinacOSGancho.res" "%RES%\WinacOSGancho.rc" || exit /b 1
+          rc /nologo /fo "%RES%\WinacOSGancho32.res" "%RES%\WinacOSGancho32.rc" || exit /b 1
+          cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj\gancho.obj /LD src\janelas\gancho.cpp "%RES%\WinacOSGancho.res" /Fe:bin\WinacOSGancho.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj\WinacOSGancho.lib kernel32.lib user32.lib || exit /b 1
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" x86 || exit /b 1
+          cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj32\gancho.obj /LD src\janelas\gancho.cpp "%RES%\WinacOSGancho32.res" /Fe:bin\WinacOSGancho32.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj32\WinacOSGancho32.lib kernel32.lib user32.lib || exit /b 1
 
       - name: Build WinacOS (Rust -Unica)
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ steps.meta.outputs.tag }}"
           & powershell -NoProfile -ExecutionPolicy Bypass -File rust-teste\build-rust.ps1 -Unica -Versao $tag
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package WinacOS release zip
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ steps.meta.outputs.tag }}"
@@ -81,7 +75,7 @@ jobs:
           New-Item -ItemType Directory -Force $outDir | Out-Null
           $zipPath = Join-Path $outDir "WinacOS-$tag.zip"
           & tar.exe -a -c -f $zipPath --exclude ferramentas -C $dist .
-          if ($LASTEXITCODE) { throw "tar.exe failed" }
+          if ($LASTEXITCODE -ne 0) { throw "tar.exe failed with exit code $LASTEXITCODE" }
           Copy-Item (Join-Path $dist 'WinacOSSetup.exe') (Join-Path $outDir 'WinacOSSetup.exe') -Force
           Get-ChildItem $outDir | Format-Table Name, Length -AutoSize
 
