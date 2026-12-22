@@ -104,12 +104,8 @@ pub fn walk(q: &str, folder: &str, max: i32, show_hidden: bool, on_path: &mut dy
             use std::os::windows::fs::MetadataExt;
             let at = md.file_attributes();
             let hidden = at & (0x2 | 0x4) != 0 || name.starts_with('.');
-            if !show_hidden {
-                if hidden {
-                    continue;
-                }
-            } else if at & 0x2 != 0 && at & 0x4 != 0 {
-                continue; // protegidos do sistema
+            if !show_hidden && hidden {
+                continue;
             }
             let p = e.path().to_string_lossy().to_string();
             if name.to_lowercase().contains(&ql) {

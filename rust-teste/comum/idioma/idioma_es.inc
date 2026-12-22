@@ -1,5 +1,7 @@
 // Traduções que entraram no main depois do ponto do porte (4d4a898..88055ba), lidas pelo build.rs junto com src/comum
 { L"Personalização", L"Personalización" },
+{ L"Mostrar arquivos e pastas ocultas?", L"¿Mostrar archivos y carpetas ocultas?" },
+{ L"Esta opção exibirá todos os arquivos e pastas ocultas, incluindo pastas protegidas do sistema. Modificar ou apagar esses itens pode afetar o Windows. Deseja autorizar?", L"Esta opción mostrará todos los archivos y carpetas ocultas, incluidas las carpetas protegidas del sistema. Modificar o eliminar estos elementos puede afectar a Windows. ¿Deseas autorizar?" },
 { L"Design do sistema", L"Diseño del sistema" },
 { L"Estilo da interface", L"Estilo de la interfaz" },
 { L"Personalizar áreas do sistema", L"Personalizar áreas del sistema" },
@@ -647,6 +649,8 @@
 { L"Navegação", L"Navegación" },
 { L"Finanças", L"Finanzas" },
 { L"Personalização", L"Personalización" },
+{ L"Mostrar arquivos e pastas ocultas?", L"¿Mostrar archivos y carpetas ocultas?" },
+{ L"Esta opção exibirá todos os arquivos e pastas ocultas, incluindo pastas protegidas do sistema. Modificar ou apagar esses itens pode afetar o Windows. Deseja autorizar?", L"Esta opción mostrará todos los archivos y carpetas ocultas, incluidas las carpetas protegidas del sistema. Modificar o eliminar estos elementos puede afectar a Windows. ¿Deseas autorizar?" },
 { L"Segurança", L"Seguridad" },
 { L"Viagem", L"Viajes" },
 { L"Esportes", L"Deportes" },

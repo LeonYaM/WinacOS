@@ -394,6 +394,15 @@ pub fn is_protected_system(at: u32) -> bool {
     at & 0x2 != 0 && at & 0x4 != 0
 }
 pub fn toggle_show_hidden(show_flash: bool) {
+    if !s().show_hidden {
+        use comum::windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO};
+        let titulo = wz(&tr("Mostrar arquivos e pastas ocultas?"));
+        let msg = wz(&tr("Esta opção exibirá todos os arquivos e pastas ocultas, incluindo pastas protegidas do sistema. Modificar ou apagar esses itens pode afetar o Windows. Deseja autorizar?"));
+        let ok = unsafe { MessageBoxW(s().hwnd, pc(&msg), pc(&titulo), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES };
+        if !ok {
+            return;
+        }
+    }
     s().show_hidden = !s().show_hidden;
     crate::opcoes::save_options();
     s().child_path.clear();
@@ -430,7 +439,7 @@ pub fn read_entries(folder: &str) -> Vec<Entry> {
                 let name = from_w(&fd.cFileName);
                 let at = fd.dwFileAttributes;
                 let hidden = is_hidden_entry(at, &name);
-                let skip = name == "." || name == ".." || if !show_hidden { hidden } else { is_protected_system(at) };
+                let skip = name == "." || name == ".." || (!show_hidden && hidden);
                 if !skip {
                     let mut e = Entry {
                         path: join(folder, &name),

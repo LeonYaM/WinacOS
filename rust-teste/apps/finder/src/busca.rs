@@ -149,14 +149,16 @@ pub fn on_search_batch(gen: i32, b: SearchBatch) {
         let show_hidden = s().show_hidden;
         for p in &b.paths {
             if let Some(e) = entry_from_path(p) {
-                if let Ok(md) = std::fs::metadata(p) {
-                    use std::os::windows::fs::MetadataExt;
-                    if is_protected_system(md.file_attributes()) {
+                if !show_hidden {
+                    if let Ok(md) = std::fs::metadata(p) {
+                        use std::os::windows::fs::MetadataExt;
+                        if is_protected_system(md.file_attributes()) {
+                            continue;
+                        }
+                    }
+                    if e.hidden {
                         continue;
                     }
-                }
-                if !show_hidden && e.hidden {
-                    continue;
                 }
                 s().all.push(e);
             }
