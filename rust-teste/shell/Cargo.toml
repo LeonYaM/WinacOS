@@ -1,0 +1,16 @@
+[package]
+name = "winacos-shell"
+version = "0.1.0"
+edition = "2021"
+description = "Shell do WinacOS (porte em Rust de src/shell): barra de menus, Dock, painéis"
+publish = false
+build = "../recursos/build.rs"
+
+[[bin]]
+name = "WinacOSShell"
+path = "src/main.rs"
+
+[dependencies]
+comum = { package = "winacos-comum", path = "../comum" }
+windows-core = "0.58"
+serde_json = "1"

@@ -1,0 +1,97 @@
+name: Build & Auto-Release WinacOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: winacos-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (x64 + x86)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-teste -> target-unica
+
+      - name: Compute release tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "build-${{ github.run_number }}"
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "Release tag: $tag"
+
+      - name: Generate Win32 resources and build WinacOSGancho DLLs (x64 & x86)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $res = Join-Path $PWD 'rust-teste\target\res'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File tools\recursos.ps1 -Out $res
+          $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" |
+            Sort-Object { [version]($_.Directory.Parent.Name) } | Select-Object -Last 1
+          $inc = Join-Path (Split-Path (Split-Path (Split-Path $rc.FullName))) '..\Include'
+          $ver = $rc.Directory.Parent.Name
+          $incs = @("$inc\$ver\um", "$inc\$ver\shared") | Where-Object { Test-Path $_ }
+          Push-Location $res
+          try {
+            foreach ($f in Get-ChildItem *.rc) {
+              $rcArgs = @('/nologo') + ($incs | ForEach-Object { "/i`"$_`"" }) + @("/fo$($f.BaseName).res", $f.Name)
+              & $rc.FullName @rcArgs
+              if ($LASTEXITCODE) { throw "rc.exe failed on $($f.Name)" }
+            }
+          } finally { Pop-Location }
+
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          New-Item -ItemType Directory -Force bin\obj, bin\obj32 | Out-Null
+          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj\gancho.obj /LD src\janelas\gancho.cpp `"$res\WinacOSGancho.res`" /Fe:bin\WinacOSGancho.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj\WinacOSGancho.lib kernel32.lib user32.lib"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x86 >nul && cl /nologo /O2 /W3 /GS- /utf-8 /DUNICODE /D_UNICODE /Brepro /Fo:bin\obj32\gancho.obj /LD src\janelas\gancho.cpp `"$res\WinacOSGancho32.res`" /Fe:bin\WinacOSGancho32.dll /link /Brepro /NODEFAULTLIB /ENTRY:DllMain /IMPLIB:bin\obj32\WinacOSGancho32.lib kernel32.lib user32.lib"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build WinacOS (Rust -Unica)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ steps.meta.outputs.tag }}"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File rust-teste\build-rust.ps1 -Unica -Versao $tag
+
+      - name: Package WinacOS release zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $dist = Join-Path $PWD 'rust-teste\dist\WinacOS-Unica'
+          $outDir = Join-Path $PWD 'release-artifacts'
+          New-Item -ItemType Directory -Force $outDir | Out-Null
+          $zipPath = Join-Path $outDir "WinacOS-$tag.zip"
+          & tar.exe -a -c -f $zipPath --exclude ferramentas -C $dist .
+          if ($LASTEXITCODE) { throw "tar.exe failed" }
+          Copy-Item (Join-Path $dist 'WinacOSSetup.exe') (Join-Path $outDir 'WinacOSSetup.exe') -Force
+          Get-ChildItem $outDir | Format-Table Name, Length -AutoSize
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: WinacOS ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-artifacts/WinacOS-${{ steps.meta.outputs.tag }}.zip
+            release-artifacts/WinacOSSetup.exe

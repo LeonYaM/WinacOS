@@ -1,0 +1,14 @@
+[package]
+name = "winacos-titulos"
+version = "0.1.0"
+edition = "2021"
+description = "WinacOSTitleBars: só as barras de título do Mac (porte em Rust de src\titulos)"
+publish = false
+build = "../../recursos/build.rs"
+
+[[bin]]
+name = "WinacOSTitleBars"
+path = "src/main.rs"
+
+[dependencies]
+comum = { package = "winacos-comum", path = "../../comum" }

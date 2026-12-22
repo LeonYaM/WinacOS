@@ -1,0 +1,14 @@
+[package]
+name = "winacos-clima"
+version = "0.1.0"
+edition = "2021"
+description = "Clima (porte em Rust de src/clima)"
+publish = false
+build = "../../recursos/build.rs"
+
+[[bin]]
+name = "WinacOSWeather"
+path = "src/main.rs"
+
+[dependencies]
+comum = { package = "winacos-comum", path = "../../comum" }

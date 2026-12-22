@@ -1,0 +1,16 @@
+[package]
+name = "winacos-calendario"
+version = "0.1.0"
+edition = "2021"
+description = "Calendário (porte em Rust de src/calendario)"
+publish = false
+build = "../../recursos/build.rs"
+
+[[bin]]
+name = "WinacOSCalendar"
+path = "src/main.rs"
+
+[dependencies]
+comum = { package = "winacos-comum", path = "../../comum" }
+chrono = "0.4"
+chrono-tz = "0.10"
