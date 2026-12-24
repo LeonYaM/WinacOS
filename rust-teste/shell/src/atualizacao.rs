@@ -41,50 +41,62 @@ fn sou_rust() -> bool {
     let r = d.rsplit_once('\\').map(|x| x.0).unwrap_or("");
     !std::path::Path::new(&format!("{r}\\tools\\atualizar-github.ps1")).exists()
 }
-/// uma conferência (≈ 2 a 10 s, rede): atual= e novo= do script
+/// uma conferência (≈ 2 a 10 s, rede): atual= e novo= do script ou direto da API do GitHub (LeonYaM/WinacOS)
 fn checar() {
     if shell::setting("avisar_atualizacao", "1") == "0" && shell::setting("atualizacao_automatica", "0") == "0" {
         return; // aviso e instalação automática desligados: nem confere
     }
+    let (mut atual, mut novo, mut erro, mut n) = (String::new(), String::new(), String::new(), 0usize);
     let script = format!("{}\\tools\\atualizar-github.ps1", root());
-    if !std::path::Path::new(&script).exists() {
-        return;
-    }
-    let saida = std::env::temp_dir().join(format!("wau{}.txt", std::process::id()));
-    use std::os::windows::process::CommandExt;
-    let Ok(mut c) = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script, "-Verificar", "-Saida", &saida.to_string_lossy(), "-Bin", &format!("{}\\bin", root())])
-        .creation_flags(0x0800_0000 | 0x0000_4000)
-        .spawn()
-    else {
-        return;
-    };
-    let t0 = std::time::Instant::now();
-    loop {
-        if !matches!(c.try_wait(), Ok(None)) {
-            break;
+    if std::path::Path::new(&script).exists() {
+        let saida = std::env::temp_dir().join(format!("wau{}.txt", std::process::id()));
+        use std::os::windows::process::CommandExt;
+        if let Ok(mut c) = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script, "-Verificar", "-Saida", &saida.to_string_lossy(), "-Bin", &format!("{}\\bin", root())])
+            .creation_flags(0x0800_0000 | 0x0000_4000)
+            .spawn()
+        {
+            let t0 = std::time::Instant::now();
+            loop {
+                if !matches!(c.try_wait(), Ok(None)) {
+                    break;
+                }
+                if t0.elapsed().as_secs() > 60 {
+                    let _ = c.kill();
+                    log!("atualização: a conferência passou de 60 s e foi encerrada");
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            let txt = std::fs::read(&saida).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+            let _ = std::fs::remove_file(&saida);
+            for l in txt.lines() {
+                let l = l.trim_start_matches('\u{FEFF}');
+                if let Some(v) = l.strip_prefix("atual=") {
+                    atual = v.into();
+                } else if let Some(v) = l.strip_prefix("novo=") {
+                    novo = v.into();
+                } else if let Some(v) = l.strip_prefix("erro=") {
+                    erro = v.into();
+                } else if l.starts_with("commit=") {
+                    n += 1;
+                }
+            }
         }
-        if t0.elapsed().as_secs() > 60 {
-            // rede parada: sem encerrar, o script ficava rodando e um a mais a cada 6 h
-            let _ = c.kill();
-            log!("atualização: a conferência passou de 60 s e foi encerrada");
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    let txt = std::fs::read(&saida).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let _ = std::fs::remove_file(&saida);
-    let (mut atual, mut novo, mut erro, mut n) = (String::new(), String::new(), String::new(), 0);
-    for l in txt.lines() {
-        let l = l.trim_start_matches('\u{FEFF}');
-        if let Some(v) = l.strip_prefix("atual=") {
-            atual = v.into();
-        } else if let Some(v) = l.strip_prefix("novo=") {
-            novo = v.into();
-        } else if let Some(v) = l.strip_prefix("erro=") {
-            erro = v.into();
-        } else if l.starts_with("commit=") {
-            n += 1;
+    // Fallback direto pela API HTTPS do GitHub (funciona mesmo sem tools\atualizar-github.ps1)
+    if novo.is_empty() {
+        if atual.is_empty() {
+            let vf = format!("{}\\bin\\versao.txt", root());
+            atual = std::fs::read_to_string(&vf).unwrap_or_default().trim_start_matches('\u{feff}').lines().next().unwrap_or("").trim().to_string();
+        }
+        if let Some(b) = comum::rede::get("api.github.com", "/repos/LeonYaM/WinacOS/releases/latest", "WinacOS", 4 << 20) {
+            let j = String::from_utf8_lossy(&b);
+            let tag = comum::rede::json_field(&j, "tag_name");
+            if !tag.is_empty() {
+                novo = tag;
+                erro.clear();
+            }
         }
     }
     if !erro.is_empty() {
@@ -176,16 +188,15 @@ pub fn handle(m: u32) -> bool {
         let corpo = format!("WinacOS {novo} {}", tr("está sendo instalada automaticamente. O WinacOS fecha e abre de novo para aplicar."));
         let _ = toast("atualizacao", &tr("Atualizações Disponíveis"), &corpo);
         std::thread::spawn(|| {
-            // o mesmo script do "Atualizar Agora", sem janela: baixa o pacote do GitHub, confere o SHA-256 e roda
-            // instalar.ps1 -Atualizar -Silencioso (só troca os programas; os ajustes ficam como estavam). O WinacOS fecha
-            // e abre de novo no fim; se a rede falhar, a página do Ajustes continua instalando na mão.
+            // baixa e instala diretamente pelo WinacOSSetup.exe --atualizar (com verificação SHA-256 anti-phishing)
+            for cand in [format!("{}\\WinacOSSetup.exe", root()), format!("{}\\bin\\WinacOSSetup.exe", root())] {
+                if std::path::Path::new(&cand).exists() {
+                    let _ = std::process::Command::new(&cand).arg("--atualizar").spawn();
+                    return;
+                }
+            }
             let script = format!("{}\\tools\\atualizar-github.ps1", root());
             if !std::path::Path::new(&script).exists() {
-                return;
-            }
-            if sou_rust() {
-                // com a janela do instalador: ele volta para o C++, atualiza as duas edições e troca de volta para o Rust
-                let _ = std::process::Command::new(format!("{}\\WinacOSSetup.exe", root())).arg("--atualizar").spawn();
                 return;
             }
             use std::os::windows::process::CommandExt;
@@ -196,7 +207,6 @@ pub fn handle(m: u32) -> bool {
                 .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
                 .spawn()
             {
-                // download grande em rede lenta: até 20 min
                 let ate = std::time::Instant::now() + std::time::Duration::from_secs(20 * 60);
                 while std::time::Instant::now() < ate {
                     if !matches!(c.try_wait(), Ok(None)) {

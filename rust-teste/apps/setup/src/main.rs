@@ -500,6 +500,8 @@ struct Choices {
     cursor: bool,
     fonts: bool,
     assoc: bool,
+    boot_logo: bool,
+    mac_login: bool,
     launch: bool,
     del_settings: bool,
     clean_cache: bool,
@@ -1064,14 +1066,29 @@ fn do_install_impl(update: bool, defer_done: bool) -> bool {
     status(&t("Criando os atalhos…", "Creating shortcuts…"));
     let progs = programs();
     if full {
-        // 5. ajustes de um PC novo: área de trabalho e pastas do Mac
+        // 5. ajustes de um PC novo / Launcher: área de trabalho, logo de arranque, início de sessão estilo macOS e botões Mac em todos os apps
         let cfg = format!("{}\\Shell", env("APPDATA"));
         let aj = format!("{cfg}\\ajustes.txt");
+        mk_dirs(&cfg);
         if !exists(&aj) {
-            mk_dirs(&cfg);
             write_text(&aj, "explorer=fundo\r\nfinder_padrao=1\r\n");
             anota(&format!("ajuste: {aj} (padrões: explorer=fundo, finder_padrao=1)"));
         }
+        if !update {
+            let mut m = comum::ajustes::ler(std::path::Path::new(&aj)).unwrap_or_default();
+            m.insert("boot".into(), if ch.boot_logo { "1" } else { "0" }.into());
+            m.insert("boot_logo_estilo".into(), "apple".into());
+            m.insert("bloqueio".into(), if ch.mac_login { "1" } else { "0" }.into());
+            m.insert("inicio_sessao_mac".into(), if ch.mac_login { "1" } else { "0" }.into());
+            m.insert("bloqueio_winl".into(), if ch.mac_login { "1" } else { "0" }.into());
+            m.insert("barra_mac_propria".into(), "1".into());
+            let mut linhas: Vec<String> = m.into_iter().map(|(k, v)| format!("{k}={v}")).collect();
+            linhas.sort();
+            write_text(&aj, &(linhas.join("\r\n") + "\r\n"));
+            anota(&format!("launcher: boot={}, mac_login={}, barra_mac_propria=1", ch.boot_logo, ch.mac_login));
+        }
+        // Endurecimento local: restringe permissões das pastas do WinacOS ao usuário atual + SYSTEM
+        let _ = comum::seguranca::isolar_pastas_usuario();
     }
     if LANG_ESCOLHIDO.load(Ordering::SeqCst) && !update {
         // o idioma escolhido na primeira tela vira o do WinacOS (só a linha idioma= muda; o resto do arquivo fica igual)
@@ -1919,8 +1936,8 @@ fn do_update() {
         done(false);
         return;
     }
-    if r.url.is_empty() {
-        fail(&t("O GitHub não informou o endereço do pacote de atualização.", "GitHub did not provide the update package URL."));
+    if r.url.is_empty() || !comum::seguranca::url_permitida_atualizacao(&r.url) {
+        fail(&t("Endereço de atualização bloqueado pela proteção anti-phishing (somente GitHub oficial LeonYaM/WinacOS).", "Update URL blocked by anti-phishing protection (only official LeonYaM/WinacOS GitHub releases are allowed)."));
         done(false);
         return;
     }
@@ -1978,6 +1995,21 @@ fn do_update() {
         return;
     };
     let updated = apply_update(&root);
+    if updated && !r.tag.is_empty() {
+        // Garante que bin\versao.txt reflita a nova versão instalada
+        let dest = p().dest.clone();
+        let vf = format!("{dest}\\bin\\versao.txt");
+        let cur = read_text(&vf);
+        let mut ls: Vec<String> = cur.lines().map(|l| l.trim_start_matches('\u{feff}').to_string()).collect();
+        if ls.is_empty() {
+            ls.push(r.tag.clone());
+        } else {
+            ls[0] = r.tag.clone();
+        }
+        write_text(&vf, &(ls.join("\r\n") + "\r\n"));
+        a().inst_ver = r.tag.clone();
+        let _ = comum::seguranca::isolar_pastas_usuario();
+    }
     shell_delete(&tmp);
     done(updated);
 }
@@ -2442,22 +2474,28 @@ fn paint() {
             let bars = matches!(mode, Mode::Bars | Mode::AppsBars);
             let src = p().src.clone();
             let ch = &a().ch;
-            let (au, cu, fo, as_) = (ch.autostart, ch.cursor, ch.fonts, ch.assoc);
+            let (au, cu, fo, as_, bl, ml) = (ch.autostart, ch.cursor, ch.fonts, ch.assoc, ch.boot_logo, ch.mac_login);
             if full || bars {
                 check_box(l, yy, &if full { t("Abrir o WinacOS ao entrar no Windows", "Open WinacOS when you sign in") } else { t("Ligar as barras de título ao entrar no Windows", "Turn on the title bars when you sign in") }, au, B_CHK0, 400.0);
-                yy += 28.0;
+                yy += 26.0;
+            }
+            if full {
+                check_box(l, yy, &t("Configurar logo de arranque estilo macOS", "Configure macOS-style boot logo"), bl, B_CHK0 + 7, 420.0);
+                yy += 26.0;
+                check_box(l, yy, &t("Configurar início de sessão de usuário estilo macOS", "Configure macOS-style user login screen"), ml, B_CHK0 + 8, 420.0);
+                yy += 26.0;
             }
             if full && is_dir(&format!("{src}\\cursor")) {
                 check_box(l, yy, &t("Usar o cursor do Mac", "Use the Mac cursor"), cu, B_CHK0 + 1, 400.0);
-                yy += 28.0;
+                yy += 26.0;
             }
             if is_dir(&format!("{src}\\fontes")) {
                 check_box(l, yy, &t("Instalar as fontes SF Pro (o visual fica igual ao do Mac)", "Install the SF Pro fonts (for the exact Mac look)"), fo, B_CHK0 + 2, 400.0);
-                yy += 28.0;
+                yy += 26.0;
             }
             if mode != Mode::Bars {
                 check_box(l, yy, &t("Pôr o Música e o QuickTime em \"Abrir com\"", "Add Music and QuickTime to \"Open with\""), as_, B_CHK0 + 3, 400.0);
-                yy += 28.0;
+                yy += 26.0;
             }
             if any_running() {
                 para(&t("O WinacOS e os apps dele que estiverem abertos vão ser fechados durante a instalação.", "WinacOS and its apps will be closed during installation."), 11.5, fg2(), &mut yy);
@@ -2810,6 +2848,8 @@ fn click(id: i32) {
         _ if id == B_CHK0 + 4 => ch.del_settings = !ch.del_settings,
         _ if id == B_CHK0 + 5 => ch.clean_cache = !ch.clean_cache,
         _ if id == B_CHK0 + 6 => ch.launch = !ch.launch,
+        _ if id == B_CHK0 + 7 => ch.boot_logo = !ch.boot_logo,
+        _ if id == B_CHK0 + 8 => ch.mac_login = !ch.mac_login,
         _ => {}
     }
     invalidate();
@@ -3014,6 +3054,7 @@ fn arg_after(args: &str, chave: &str) -> Option<String> {
 }
 
 fn main() {
+    comum::seguranca::endurecer_processo();
     if !app2d::init() {
         std::process::exit(1);
     }
@@ -3072,7 +3113,7 @@ fn main() {
         hits: Vec::new(),
         hover: -1,
         press: -1,
-        ch: Choices { mode: Mode::Full, autostart: true, cursor: true, fonts: true, assoc: false, launch: true, del_settings: false, clean_cache: false },
+        ch: Choices { mode: Mode::Full, autostart: true, cursor: true, fonts: true, assoc: false, boot_logo: true, mac_login: true, launch: true, del_settings: false, clean_cache: false },
         apps: [
             ("WinacOSFinder", "Finder"),
             ("WinacOSSettings", "System Settings"),

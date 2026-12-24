@@ -126,7 +126,18 @@ unsafe fn draw_on(rt: &ID2D1RenderTarget, ww: f32, hh: f32, k: f32, shown: f32, 
     let Ok(br) = rt.CreateSolidColorBrush(&col(0.96, 0.96, 0.96, 1.0), None) else { return };
     let cy = hh / 2.0 - 40.0 * k;
     let lh = 96.0 * k;
-    let _ = simbolo::draw(rt, "apple.logo", rf(ww / 2.0 - lh, cy - lh / 2.0, ww / 2.0 + lh, cy + lh / 2.0), &br.cast().unwrap());
+    let estilo = shell::setting("boot_logo_estilo", "apple");
+    if estilo == "winacos" {
+        // Emblema minimalista do WinacOS (anel + núcleo luminoso)
+        let r_ext = lh * 0.44;
+        let c = pt(ww / 2.0, cy);
+        rt.DrawEllipse(&ell(c, r_ext, r_ext), &br, (6.0 * k).max(4.0), None);
+        br.SetColor(&col(0.85, 0.92, 1.0, 0.95));
+        rt.FillEllipse(&ell(c, r_ext * 0.42, r_ext * 0.42), &br);
+        br.SetColor(&col(0.96, 0.96, 0.96, 1.0));
+    } else if estilo != "oculto" {
+        let _ = simbolo::draw(rt, "apple.logo", rf(ww / 2.0 - lh, cy - lh / 2.0, ww / 2.0 + lh, cy + lh / 2.0), &br.cast().unwrap());
+    }
     if bar_a > 0.0 {
         let (bw, bh) = (220.0 * k, (6.0 * k).round().max(5.0));
         let (bx, by) = ((ww / 2.0 - bw / 2.0).round(), (cy + 145.0 * k).round());

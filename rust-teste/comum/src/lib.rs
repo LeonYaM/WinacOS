@@ -32,6 +32,7 @@ pub mod palavras; // atalhos de palavra-chave do Spotlight
 pub mod novoarq; // Novo Arquivo (issue #454)
 pub mod pressao;
 pub mod rede;
+pub mod seguranca;
 pub mod semaforo;
 pub mod simbolo;
 pub mod siri;

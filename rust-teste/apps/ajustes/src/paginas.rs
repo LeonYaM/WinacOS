@@ -788,15 +788,15 @@ pub fn atualizacao() -> Page {
     if tem {
         let label = if u.faltam.is_empty() { tr("Há uma versão nova do WinacOS.") } else { format!("{}{}", u.faltam.len(), tr(if u.faltam.len() == 1 { " mudança para instalar." } else { " mudanças para instalar." })) };
         rows.push(button(&label, "Atualizar Agora", || {
-            // o instalador do WinacOS (WinacOSSetup.exe, na pasta da instalação): baixa, confere e instala, com janela própria
-            let setup = format!("{}\\WinacOSSetup.exe", upd_root());
-            if !std::path::Path::new(&upd_script()).exists() {
-                // issue #326: sem a instalação normal, a página da versão nova (o WinacOS-Rust.zip está nela)
-                shell_open("https://github.com/LeonYaM/WinacOS/releases/latest", None);
-                return;
+            // baixa e instala diretamente dentro do app via WinacOSSetup.exe --atualizar (com verificação SHA-256)
+            for setup in [format!("{}\\WinacOSSetup.exe", upd_root()), format!("{}\\WinacOSSetup.exe", bin_dir())] {
+                if std::path::Path::new(&setup).exists() {
+                    shell_open(&setup, Some("--atualizar"));
+                    return;
+                }
             }
-            if std::path::Path::new(&setup).exists() {
-                shell_open(&setup, Some("--atualizar"));
+            if !std::path::Path::new(&upd_script()).exists() {
+                shell_open("https://github.com/LeonYaM/WinacOS/releases/latest", None);
                 return;
             }
             let mut c = wz(&format!("powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{}\"", upd_script()));
@@ -1377,6 +1377,34 @@ pub fn personalizacao() -> Page {
         rebuild();
     }, "");
     p.groups.push(g(vec![dock_cor_row, dock_pos_row, barra_tinte_row, barra_texto_row, barra_alt_row, barra_vidro_row], "Dock e barra superior", ""));
+
+    // ---- Launcher: Logo de arranque e Segurança local
+    let boot_row = popup("Logo de arranque", &["Desligado", "Logo Apple (ao entrar)", "Logo WinacOS (ao entrar)", "Logo Apple (sempre)", "Logo WinacOS (sempre)"], || {
+        let b = setting("boot", "0");
+        let e = setting("boot_logo_estilo", "apple");
+        match (b.as_str(), e.as_str()) {
+            ("0", _) => 0,
+            ("sempre", "winacos") => 4,
+            ("sempre", _) => 3,
+            (_, "winacos") => 2,
+            _ => 1,
+        }
+    }, |i| {
+        match i {
+            0 => set_setting("boot", "0"),
+            1 => { set_setting("boot", "1"); set_setting("boot_logo_estilo", "apple"); }
+            2 => { set_setting("boot", "1"); set_setting("boot_logo_estilo", "winacos"); }
+            3 => { set_setting("boot", "sempre"); set_setting("boot_logo_estilo", "apple"); }
+            _ => { set_setting("boot", "sempre"); set_setting("boot_logo_estilo", "winacos"); }
+        }
+        rebuild();
+    });
+    let proteger_row = button("Proteção local dos arquivos", "Reforçar agora", || {
+        std::thread::spawn(|| {
+            let _ = comum::seguranca::isolar_pastas_usuario();
+        });
+    }, "Restringe as pastas do WinacOS somente ao usuário atual (ACLs NTFS), bloqueia DLL hijacking, zero portas remotas e valida SHA-256 contra phishing.");
+    p.groups.push(g(vec![boot_row, proteger_row], "Arranque e Segurança do WinacOS", ""));
 
     // Modo claro/escuro + estilo de ícones + Liquid Glass
     let modo = popup("Modo de aparência", &["Claro", "Escuro", "Automático"], || {

@@ -166,6 +166,8 @@ fn main() {
             }
         });
     }
+    // Endurece o processo contra DLL hijacking antes de subir o Shell
+    comum::seguranca::endurecer_processo();
     // o Shell de verdade (barras, ganchos, janelas); os módulos que faltam portar estão em pendente.rs (sem efeito)
     std::process::exit(principal::rodar(&args));
 }
