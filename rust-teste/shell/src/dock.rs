@@ -1920,6 +1920,12 @@ fn glass_tint() -> Cor {
             let ac = ui::accent();
             tint = col(ac.r, ac.g, ac.b, tint.a);
         }
+        4 => tint = if dark { col(0.14, 0.30, 0.48, tint.a.max(0.42)) } else { col(0.76, 0.89, 0.99, tint.a.max(0.46)) },
+        5 => tint = col(0.08, 0.14, 0.26, tint.a.max(0.55)),
+        6 => tint = if dark { col(0.10, 0.32, 0.36, tint.a.max(0.44)) } else { col(0.74, 0.92, 0.94, tint.a.max(0.46)) },
+        7 => tint = if dark { col(0.42, 0.18, 0.16, tint.a.max(0.46)) } else { col(0.98, 0.80, 0.72, tint.a.max(0.46)) },
+        8 => tint = if dark { col(0.22, 0.24, 0.28, tint.a.max(0.48)) } else { col(0.88, 0.90, 0.93, tint.a.max(0.50)) },
+        9 => tint = if dark { col(0.11, 0.22, 0.40, tint.a.max(0.48)) } else { col(0.76, 0.85, 0.97, tint.a.max(0.46)) },
         _ => {}
     }
     if d().vidro_opac >= 0.0 {
@@ -1966,6 +1972,12 @@ fn paint_back() {
                 let ac = ui::accent();
                 fill = col(ac.r, ac.g, ac.b, fill.a);
             }
+            4 => fill = if dark { col(0.14, 0.30, 0.48, fill.a.max(0.36)) } else { col(0.76, 0.89, 0.99, fill.a.max(0.38)) },
+            5 => fill = col(0.08, 0.14, 0.26, fill.a.max(0.48)),
+            6 => fill = if dark { col(0.10, 0.32, 0.36, fill.a.max(0.38)) } else { col(0.74, 0.92, 0.94, fill.a.max(0.38)) },
+            7 => fill = if dark { col(0.42, 0.18, 0.16, fill.a.max(0.40)) } else { col(0.98, 0.80, 0.72, fill.a.max(0.38)) },
+            8 => fill = if dark { col(0.22, 0.24, 0.28, fill.a.max(0.42)) } else { col(0.88, 0.90, 0.93, fill.a.max(0.42)) },
+            9 => fill = if dark { col(0.11, 0.22, 0.40, fill.a.max(0.42)) } else { col(0.76, 0.85, 0.97, fill.a.max(0.38)) },
             _ => {}
         }
         if st.vidro_opac >= 0.0 {
@@ -4209,6 +4221,12 @@ fn read_settings() {
         "clara" => 1,
         "escura" => 2,
         "destaque" => 3,
+        "tahoe_cristal" => 4,
+        "tahoe_noche" => 5,
+        "tahoe_glaciar" => 6,
+        "gg_atardecer" => 7,
+        "gg_niebla" => 8,
+        "gg_pacifico" => 9,
         _ => 0,
     };
     st.mostra_sep = shell::setting("dock_separador", "1") != "0";

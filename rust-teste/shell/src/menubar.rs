@@ -1630,7 +1630,21 @@ unsafe fn render_on(rt: &ID2D1RenderTarget, bar: HWND, wd: f32, hd: f32, sc: f32
     if liq && !backdrop::current().tinted {
         veil.a *= 0.35;
     }
-    if !bg_on || leo {
+    let barra_tinte = shell::setting("barra_tinte", "auto");
+    let custom_tinte = match barra_tinte.as_str() {
+        "tahoe_cristal" => Some(if dark { col(0.12, 0.28, 0.46, 0.34) } else { col(0.76, 0.89, 0.99, 0.42) }),
+        "tahoe_noche" => Some(col(0.07, 0.13, 0.25, 0.54)),
+        "tahoe_glaciar" => Some(if dark { col(0.09, 0.28, 0.33, 0.36) } else { col(0.74, 0.92, 0.94, 0.42) }),
+        "gg_atardecer" => Some(if dark { col(0.38, 0.16, 0.15, 0.38) } else { col(0.98, 0.80, 0.72, 0.40) }),
+        "gg_niebla" => Some(if dark { col(0.20, 0.22, 0.26, 0.40) } else { col(0.88, 0.90, 0.93, 0.44) }),
+        "gg_pacifico" => Some(if dark { col(0.10, 0.20, 0.38, 0.40) } else { col(0.76, 0.85, 0.97, 0.40) }),
+        _ => None,
+    };
+    if let Some(ct) = custom_tinte {
+        if !leo {
+            veil = ct;
+        }
+    } else if !bg_on || leo {
         veil.a = 0.0;
     }
     let Ok(br) = rt.CreateSolidColorBrush(&veil, None) else { return };

@@ -1238,6 +1238,146 @@ pub fn personalizacao() -> Page {
     });
     p.groups.push(g(vec![galeria, tema_row()], "Design do sistema", "Escolha o estilo visual do WinacOS. A troca aplica-se ao vivo na barra de menus, Dock, Central de Controle, Spotlight, janelas e aplicativos."));
 
+    // ---- Novos temas ambientados em Tahoe e Golden Gate (aplicam cor coordenada em janelas, Dock e barra superior)
+    const AMBIENTES: [(&str, &str, &str, i32, (f32, f32, f32), (f32, f32, f32)); 6] = [
+        ("Tahoe Cristal", "Céu alpino claro", "tahoe_cristal", 1, (0.38, 0.72, 0.98), (0.82, 0.93, 1.0)),
+        ("Tahoe Noche", "Lago noturno", "tahoe_noche", 1, (0.08, 0.16, 0.34), (0.18, 0.32, 0.56)),
+        ("Tahoe Glaciar", "Ciano glacial", "tahoe_glaciar", 1, (0.14, 0.56, 0.62), (0.72, 0.93, 0.95)),
+        ("Golden Gate Atardecer", "Coral da ponte", "gg_atardecer", 0, (0.88, 0.36, 0.26), (0.98, 0.72, 0.52)),
+        ("Golden Gate Niebla", "Névoa do Pacífico", "gg_niebla", 0, (0.58, 0.62, 0.68), (0.88, 0.90, 0.94)),
+        ("Golden Gate Pacífico", "Baía cobalto", "gg_pacifico", 0, (0.14, 0.30, 0.62), (0.52, 0.72, 0.96)),
+    ];
+    let ambientes_row = custom(214.0, move |c, rr| unsafe {
+        let cur_j = setting("janela_cor", "auto");
+        let cur_d = setting("dock_cor", "auto");
+        let cur_b = setting("barra_tinte", "auto");
+        let pad = 12.0;
+        let gap_x = 10.0;
+        let gap_y = 12.0;
+        let cw = ((rr.right - rr.left) - pad * 2.0 - gap_x * 2.0) / 3.0;
+        let ch = 90.0;
+        for (idx, (title, sub, key, _, g1, g2)) in AMBIENTES.iter().enumerate() {
+            let col_i = (idx % 3) as f32;
+            let row_i = (idx / 3) as f32;
+            let x = rr.left + pad + col_i * (cw + gap_x);
+            let y = rr.top + 10.0 + row_i * (ch + gap_y);
+            let swatch = rf(x, y, x + cw, y + 54.0);
+            let sel = cur_j == *key && cur_d == *key && cur_b == *key;
+            if let Some(lg) = gradient(c, &[(0.0, col(g1.0, g1.1, g1.2, 1.0)), (1.0, col(g2.0, g2.1, g2.2, 1.0))], pt(swatch.left, swatch.top), pt(swatch.right, swatch.bottom)) {
+                c.rt.FillRoundedRectangle(&comum::rr(swatch, 8.0, 8.0), &lg);
+            }
+            // Mini top bar + mini window + mini dock preview tinted in the ambient palette
+            fill_rr(c, rf(swatch.left, swatch.top, swatch.right, swatch.top + 7.0), 2.5, col(g2.0, g2.1, g2.2, 0.55));
+            let mw = rf(swatch.left + 10.0, swatch.top + 12.0, swatch.right - 10.0, swatch.bottom - 13.0);
+            fill_rr(c, mw, 5.0, col(g1.0 * 0.4 + 0.5, g1.1 * 0.4 + 0.5, g1.2 * 0.4 + 0.5, 0.65));
+            stroke_rr(c, mw, 5.0, col(1.0, 1.0, 1.0, 0.65), 0.75);
+            let mdw = cw * 0.54;
+            let mdx = (swatch.left + swatch.right - mdw) * 0.5;
+            fill_rr(c, rf(mdx, swatch.bottom - 9.0, mdx + mdw, swatch.bottom - 2.5), 3.2, col(g2.0, g2.1, g2.2, 0.72));
+            if sel {
+                stroke_rr(c, inflate(swatch, 2.2), 10.0, c.accent, 2.4);
+            } else {
+                stroke_rr(c, swatch, 8.0, c.line, 0.8);
+            }
+            text(c, title, rf(x - 2.0, swatch.bottom + 3.0, x + cw + 2.0, swatch.bottom + 18.0), if sel { &c.note_bold_center } else { &c.note_center }, if sel { c.text } else { c.text2 });
+            text(c, sub, rf(x - 2.0, swatch.bottom + 16.0, x + cw + 2.0, swatch.bottom + 30.0), &c.note_center, c.text3);
+        }
+    });
+    let ambientes_row = on_click_at(ambientes_row, |pt_, rr| {
+        let pad = 12.0;
+        let gap_x = 10.0;
+        let gap_y = 12.0;
+        let cw = ((rr.right - rr.left) - pad * 2.0 - gap_x * 2.0) / 3.0;
+        let ch = 90.0;
+        for (idx, (_, _, key, tema_i, _, _)) in AMBIENTES.iter().enumerate() {
+            let col_i = (idx % 3) as f32;
+            let row_i = (idx / 3) as f32;
+            let x = rr.left + pad + col_i * (cw + gap_x);
+            let y = rr.top + 10.0 + row_i * (ch + gap_y);
+            if pt_.x >= x && pt_.x <= x + cw && pt_.y >= y && pt_.y <= y + ch {
+                set_setting("janela_cor", key);
+                set_setting("dock_cor", key);
+                set_setting("barra_tinte", key);
+                set_setting("barra_vidro", "1");
+                aplicar_tema(*tema_i);
+                break;
+            }
+        }
+    });
+    let restaurar_cores = button("Cores do ambiente", "Restaurar padrão", || {
+        set_setting("janela_cor", "auto");
+        set_setting("dock_cor", "auto");
+        set_setting("barra_tinte", "auto");
+        comum::tema::avisar();
+        rebuild();
+    }, "Volta as cores das janelas, do Dock e da barra superior para o automático.");
+    p.groups.push(g(vec![ambientes_row, restaurar_cores], "Ambientes Tahoe e Golden Gate", "Aplica paletas coordenadas para janelas, Dock e barra superior em um clique."));
+
+    // ---- Janelas: botões estilo Mac à esquerda em TODOS os aplicativos + cor das janelas
+    const PAL_KEYS: [&str; 7] = ["auto", "tahoe_cristal", "tahoe_noche", "tahoe_glaciar", "gg_atardecer", "gg_niebla", "gg_pacifico"];
+    const PAL_NAMES: [&str; 7] = ["Automático", "Tahoe Cristal", "Tahoe Noche", "Tahoe Glaciar", "Golden Gate Atardecer", "Golden Gate Niebla", "Golden Gate Pacífico"];
+    let botoes_todos = toggle(
+        "Botões estilo Mac à esquerda em todos os apps",
+        || setting("barra_mac_propria", "1") != "0",
+        |v| {
+            set_setting("barra_mac_propria", if v { "1" } else { "0" });
+            set_setting("semaforos_direita", "0");
+            comum::tema::avisar();
+            rebuild();
+        },
+        "Coloca fechar (×), minimizar e maximizar no canto superior esquerdo em todas as janelas, incluindo Chrome, Edge, Discord, VS Code e apps com barra própria.",
+    );
+    let janela_cor_row = popup("Cor da barra das janelas", &PAL_NAMES, || {
+        let s = setting("janela_cor", "auto");
+        PAL_KEYS.iter().position(|k| *k == s).unwrap_or(0) as i32
+    }, |i| {
+        set_setting("janela_cor", PAL_KEYS[i.clamp(0, 6) as usize]);
+        comum::tema::avisar();
+        rebuild();
+    });
+    p.groups.push(g(vec![botoes_todos, janela_cor_row], "Janelas", ""));
+
+    // ---- Dock e Barra Superior: personalização granular de cores, opacidade e altura
+    const DOCK_KEYS: [&str; 10] = ["auto", "clara", "escura", "destaque", "tahoe_cristal", "tahoe_noche", "tahoe_glaciar", "gg_atardecer", "gg_niebla", "gg_pacifico"];
+    const DOCK_NAMES: [&str; 10] = ["Automático", "Clara", "Escura", "Cor de destaque", "Tahoe Cristal", "Tahoe Noche", "Tahoe Glaciar", "Golden Gate Atardecer", "Golden Gate Niebla", "Golden Gate Pacífico"];
+    let dock_cor_row = popup("Cor do Dock", &DOCK_NAMES, || {
+        let s = setting("dock_cor", "auto");
+        DOCK_KEYS.iter().position(|k| *k == s).unwrap_or(0) as i32
+    }, |i| {
+        set_setting("dock_cor", DOCK_KEYS[i.clamp(0, 9) as usize]);
+        rebuild();
+    });
+    let dock_pos_row = popup("Posição do Dock", &["Embaixo", "Esquerda", "Direita"], || {
+        match setting("dock_posicao", "baixo").as_str() { "esquerda" => 1, "direita" => 2, _ => 0 }
+    }, |i| {
+        set_setting("dock_posicao", match i { 1 => "esquerda", 2 => "direita", _ => "baixo" });
+        rebuild();
+    });
+    let barra_tinte_row = popup("Cor da barra superior", &PAL_NAMES, || {
+        let s = setting("barra_tinte", "auto");
+        PAL_KEYS.iter().position(|k| *k == s).unwrap_or(0) as i32
+    }, |i| {
+        set_setting("barra_tinte", PAL_KEYS[i.clamp(0, 6) as usize]);
+        rebuild();
+    });
+    let barra_texto_row = popup("Texto da barra superior", &["Automático", "Branco", "Preto"], || {
+        match setting("barra_cor", "auto").as_str() { "branco" => 1, "preto" => 2, _ => 0 }
+    }, |i| {
+        set_setting("barra_cor", match i { 1 => "branco", 2 => "preto", _ => "auto" });
+        rebuild();
+    });
+    let barra_alt_row = popup("Altura da barra superior", &["Menor", "Padrão", "Maior"], || {
+        match setting("barra_altura", "padrao").as_str() { "menor" => 0, "maior" => 2, _ => 1 }
+    }, |i| {
+        set_setting("barra_altura", match i { 0 => "menor", 2 => "maior", _ => "padrao" });
+        rebuild();
+    });
+    let barra_vidro_row = toggle("Vidro líquido na barra superior", || setting("barra_vidro", "0") == "1", |v| {
+        set_setting("barra_vidro", if v { "1" } else { "0" });
+        rebuild();
+    }, "");
+    p.groups.push(g(vec![dock_cor_row, dock_pos_row, barra_tinte_row, barra_texto_row, barra_alt_row, barra_vidro_row], "Dock e barra superior", ""));
+
     // Modo claro/escuro + estilo de ícones + Liquid Glass
     let modo = popup("Modo de aparência", &["Claro", "Escuro", "Automático"], || {
         if setting("aparencia_auto", "0") == "1" { 2 } else if sys::theme() == 0 { 0 } else { 1 }

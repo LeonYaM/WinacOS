@@ -602,7 +602,9 @@ pub fn mode(h: HWND, showing: bool) -> i32 {
         // Zen Browser: diálogos com barra própria sem redimensionar (ex. Zen Settings = MozillaDialogClass, resizable=no) também ganham os semáforos do Mac
         let zen_dialog = matches!(cls.as_str(), "MozillaWindowClass" | "MozillaDialogClass") && exe_name() == "zen.exe" && ex & WS_EX_TOPMOST.0 == 0 && wr.right - wr.left >= 400 && wr.bottom - wr.top >= 300;
         let redim = st & WS_THICKFRAME.0 != 0 && st & WS_MAXIMIZEBOX.0 != 0;
-        if ((redim && ((cls == "Chrome_WidgetWin_1" && processo_chromium()) || jogos::classe_barra_propria(&cls))) || zen_dialog) && wr.right - wr.left >= 300 && wr.bottom - wr.top >= 200 {
+        let app_com_botoes = (st & WS_THICKFRAME.0 != 0) && (st & WS_SYSMENU.0 != 0) && ((st & WS_MAXIMIZEBOX.0 != 0) || (st & WS_MINIMIZEBOX.0 != 0));
+        let propria_universal = app_com_botoes && !cls.starts_with('#') && cls != "Progman" && cls != "WorkerW" && cls != "Shell_TrayWnd" && cls != "Shell_SecondaryTrayWnd" && !cls.starts_with("WinacOS");
+        if ((redim && ((cls == "Chrome_WidgetWin_1" && processo_chromium()) || jogos::classe_barra_propria(&cls))) || propria_universal || zen_dialog) && wr.right - wr.left >= 300 && wr.bottom - wr.top >= 200 {
             return 2;
         }
     }
@@ -1796,6 +1798,25 @@ pub fn save_color(h: HWND, c: u32) {
     });
 }
 pub fn cap_color(i: &Info) -> u32 {
+    let pal = G_JANELA_COR.load(Ordering::SeqCst);
+    if pal != 0 && !own_app() {
+        let dk = dark();
+        return match (pal, dk) {
+            (1, false) => rgb(0xDC, 0xEC, 0xFA), // Tahoe Cristal (claro)
+            (1, true) => rgb(0x19, 0x28, 0x3A),  // Tahoe Cristal (escuro)
+            (2, false) => rgb(0x22, 0x32, 0x4A), // Tahoe Noche
+            (2, true) => rgb(0x12, 0x1D, 0x2F),
+            (3, false) => rgb(0xD6, 0xEE, 0xF0), // Tahoe Glaciar
+            (3, true) => rgb(0x16, 0x2D, 0x34),
+            (4, false) => rgb(0xFA, 0xE4, 0xDC), // Golden Gate Atardecer
+            (4, true) => rgb(0x36, 0x1E, 0x1D),
+            (5, false) => rgb(0xE8, 0xEA, 0xEE), // Golden Gate Niebla
+            (5, true) => rgb(0x26, 0x29, 0x2F),
+            (6, false) => rgb(0xDC, 0xE6, 0xF6), // Golden Gate Pacífico
+            (6, true) => rgb(0x18, 0x25, 0x3C),
+            _ => if dk { rgb(0x2D, 0x2D, 0x2F) } else { rgb(0xE9, 0xE9, 0xEA) },
+        };
+    }
     if i.cap != CLR_INVALID {
         return i.cap;
     }
@@ -1866,11 +1887,13 @@ pub fn own_app() -> bool {
     OWN.load(Ordering::SeqCst) == 1
 }
 static G_GOLDEN: AtomicBool = AtomicBool::new(false);
-/// experimental (22/11/2026): só com barra_mac_propria=1
-static G_PROPRIA: AtomicBool = AtomicBool::new(false);
+/// ligado por padrão no WinacOS (desliga com barra_mac_propria=0)
+static G_PROPRIA: AtomicBool = AtomicBool::new(true);
 static G_TAHOE: AtomicBool = AtomicBool::new(false);
 /// semaforos_direita=1 (lights_right)
 static G_DIREITA: AtomicBool = AtomicBool::new(false);
+/// janela_cor: 0=auto, 1=tahoe_cristal, 2=tahoe_noche, 3=tahoe_glaciar, 4=gg_atardecer, 5=gg_niebla, 6=gg_pacifico
+static G_JANELA_COR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static LENDO_TEMA: AtomicBool = AtomicBool::new(false);
 static TEMA_AT: AtomicU32 = AtomicU32::new(0);
 /// o Chrome de teste conta como ligado: as provas continuam
@@ -1892,8 +1915,24 @@ fn ler_tema() {
     let s = String::from_utf8_lossy(&buf[..n]);
     G_TAHOE.store(s.contains("liquid_glass=1"), Ordering::SeqCst);
     G_GOLDEN.store(s.contains("golden_gate=1"), Ordering::SeqCst);
-    G_PROPRIA.store(s.contains("barra_mac_propria=1"), Ordering::SeqCst);
+    G_PROPRIA.store(!s.contains("barra_mac_propria=0"), Ordering::SeqCst);
     G_DIREITA.store(s.contains("semaforos_direita=1"), Ordering::SeqCst);
+    let jcor = if s.contains("janela_cor=tahoe_cristal") {
+        1
+    } else if s.contains("janela_cor=tahoe_noche") {
+        2
+    } else if s.contains("janela_cor=tahoe_glaciar") {
+        3
+    } else if s.contains("janela_cor=gg_atardecer") {
+        4
+    } else if s.contains("janela_cor=gg_niebla") {
+        5
+    } else if s.contains("janela_cor=gg_pacifico") {
+        6
+    } else {
+        0
+    };
+    G_JANELA_COR.store(jcor, Ordering::SeqCst);
     // o tema dos botões (semaforo.h com SEMAFORO_SEM_ESPERA): lido aqui, fora da thread da janela
     semaforo::definir_externo(semaforo::ler_do_arquivo());
 }
