@@ -2917,6 +2917,9 @@ pub fn rodar(args: &[String]) -> i32 {
         notificacoes::create(hi);
         ilha::create(hi);
         crate::copiados::create(hi);
+        if !so_dock && !shell::foto() {
+            bloqueio::create(hi);
+        }
         if !so_dock {
             notarapida::create(hi);
             progresso::create(hi);
@@ -2984,6 +2987,9 @@ pub fn rodar(args: &[String]) -> i32 {
             let _ = std::fs::write(std::path::PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("Shell").join("beta-ok.txt"), std::process::id().to_string());
         }
         boot::done();
+        if !so_dock && !shell::foto() && shell::setting("bloqueio", "1") != "0" && shell::setting("inicio_sessao_mac", "1") == "1" && !std::env::args().any(|a| a == "--sem-login") {
+            bloqueio::lock();
+        }
         crate::novidades::ao_iniciar(); // uma vez por versão, alguns segundos depois de subir
         mesa::run_startup_apps();
         preload_apps();

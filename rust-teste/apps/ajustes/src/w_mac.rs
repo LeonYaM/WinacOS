@@ -148,6 +148,39 @@ fn mensagem() -> String {
 }
 pub fn tela_bloqueada() -> Page {
     let mut p = Page::default();
+    // ---- Início de Sessão estilo macOS (WinacOS)
+    let mac_login = vec![
+        toggle("Início de sessão e bloqueio estilo macOS", || setting("bloqueio", "1") != "0", |v| {
+            set_setting("bloqueio", if v { "1" } else { "0" });
+            rebuild();
+        }, "Substitui o bloqueio pela tela estilo macOS com relógio em vidro, avatar, senha do Windows, Windows Hello e menu de energia."),
+        toggle("Mostrar início de sessão ao abrir o WinacOS", || setting("inicio_sessao_mac", "1") == "1", |v| {
+            set_setting("inicio_sessao_mac", if v { "1" } else { "0" });
+            rebuild();
+        }, "Abre a tela de início de sessão estilo macOS automaticamente ao iniciar o WinacOS."),
+        toggle("Interceptar Win+L com a tela estilo macOS", || setting("bloqueio_winl", "1") != "0", |v| {
+            set_setting("bloqueio_winl", if v { "1" } else { "0" });
+            rebuild();
+        }, "Usa a tela de bloqueio do WinacOS ao pressionar Win+L."),
+        toggle("Permitir desbloquear com Enter sem senha", || setting("bloqueio_entrar_sem_senha", "0") == "1", |v| {
+            set_setting("bloqueio_entrar_sem_senha", if v { "1" } else { "0" });
+            rebuild();
+        }, "Se não houver senha própria definida, pressionar Enter desbloqueia imediatamente."),
+        button("Testar início de sessão estilo macOS", "Abrir agora", || unsafe {
+            use comum::windows::Win32::Foundation::{LPARAM, WPARAM};
+            use comum::windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, RegisterWindowMessageW};
+            if let Ok(w_) = FindWindowW(w!("ShellBloqueioControle"), PCWSTR::null()) {
+                let _ = PostMessageW(w_, RegisterWindowMessageW(w!("ShellBloquearTela")), WPARAM(0), LPARAM(0));
+            }
+        }, "Exibe agora a tela de início de sessão do WinacOS."),
+        button("Senha própria da tela de início de sessão", "Definir…", || {
+            crate::ask_text(&tr("Senha própria do WinacOS"), &tr("Digite a senha para desbloquear a tela do WinacOS (deixe em branco para usar a senha do Windows / Windows Hello)."), "OK", true, Rc::new(|pw: String| {
+                let exe = comum::exe_dir().join(comum::nomes::EXE_SHELL);
+                let _ = std::process::Command::new(exe).arg(format!("--senha-bloqueio={pw}")).spawn();
+            }), "");
+        }, "Opcional: guarda apenas o hash PBKDF2-SHA256 da senha."),
+    ];
+    p.groups.push(g(mac_login, "Início de Sessão estilo macOS", ""));
     let bateria = crate::sistema::has_battery().is_some();
     let mut topo = vec![];
     if bateria {

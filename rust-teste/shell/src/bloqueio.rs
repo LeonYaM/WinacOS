@@ -632,8 +632,13 @@ unsafe fn draw(dc: &ID2D1DeviceContext, m: &Mon, ww: f32, hh: f32, now: f64) {
     let sx = if (0.0..1.0).contains(&stt) { 15.0 * (stt * 2.0 * std::f32::consts::PI * 3.5).sin() * (1.0 - stt).powf(1.6) } else { 0.0 };
     let f = rf(cx - FIELD_W / 2.0 + sx, field_top, cx + FIELD_W / 2.0 + sx, field_top + FIELD_H);
     let waiting = GetTickCount64() < st.wait_until;
-    br.SetColor(&col(1.0, 1.0, 1.0, if waiting { 0.22 } else { 0.36 } * bot_a));
+    let quick_enter = shell::setting("bloqueio_entrar_sem_senha", "0") == "1" && !has_own_password();
+    br.SetColor(&col(1.0, 1.0, 1.0, if waiting { 0.22 } else if liquid::on() { 0.28 } else { 0.36 } * bot_a));
     dc.FillRoundedRectangle(&rr(f, FIELD_H / 2.0, FIELD_H / 2.0), &br);
+    if liquid::on() {
+        br.SetColor(&col(1.0, 1.0, 1.0, 0.52 * bot_a));
+        dc.DrawRoundedRectangle(&rr(f, FIELD_H / 2.0, FIELD_H / 2.0), &br, 0.9, None);
+    }
     let cy = (f.top + f.bottom) / 2.0;
     let caret_on = ((now - st.caret_at) % 1060.0) < 530.0;
     if !st.pw.is_empty() {
@@ -650,7 +655,7 @@ unsafe fn draw(dc: &ID2D1DeviceContext, m: &Mon, ww: f32, hh: f32, now: f64) {
         if !st.checking && caret_on {
             dc.FillRectangle(&rf(x - 1.5, cy - 6.0, x - 0.5, cy + 6.0), &br);
         }
-    } else if let Some(l) = lay(&tr(if waiting { "Aguarde…" } else { "Digite a Senha" }), "SF Pro Text", 11.0, DWRITE_FONT_WEIGHT_SEMI_BOLD, 300.0, false) {
+    } else if let Some(l) = lay(&tr(if waiting { "Aguarde…" } else if quick_enter { "Pressione Enter para entrar" } else { "Digite a Senha" }), "SF Pro Text", 11.0, DWRITE_FONT_WEIGHT_SEMI_BOLD, 300.0, false) {
         br.SetColor(&col(1.0, 1.0, 1.0, 0.55 * bot_a));
         draw_at(dc, &l, f.left + 10.0 + width_of(&l) / 2.0, cy + 4.0, &br.cast().unwrap());
         if !st.checking && !waiting && caret_on {
@@ -863,6 +868,10 @@ fn submit(h: HWND) {
         return;
     }
     if st.pw.is_empty() {
+        if shell::setting("bloqueio_entrar_sem_senha", "0") == "1" && !has_own_password() {
+            unlock("entrar sem senha");
+            return;
+        }
         start_hello(h);
         return;
     }
